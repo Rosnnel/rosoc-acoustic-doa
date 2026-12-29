@@ -1,6 +1,8 @@
-# RoSoC · Dirección de llegada con dos micrófonos
+# Estimación de la dirección de llegada de una señal acústica con RoSoC
 
-Un ADC multiplexado registra dos canales en instantes distintos. En la simulación de una fuente frontal, ese desfase equivale a **22,5° de fase** a 1 kHz. Al compensar el instante de captura, la dirección estimada vuelve a **0°**.
+Cuando una onda acústica incide sobre dos micrófonos separados una distancia conocida, la diferencia entre los recorridos de la onda da lugar a un retardo entre las señales adquiridas. Para una señal sinusoidal de frecuencia conocida, este retardo se puede relacionar con la diferencia de fase y, a partir de ella, estimar el ángulo de incidencia.
+
+Si se utiliza un conversor analógico digital multiplexado, la adquisición de los dos canales se realiza en instantes diferentes. Por lo tanto, aun cuando la fuente se encuentre frente a los micrófonos y la onda llegue a ambos simultáneamente, se presentará una diferencia de fase asociada al proceso de adquisición.
 
 ```mermaid
 flowchart LR
@@ -10,9 +12,15 @@ flowchart LR
     D --> E["Ángulo o rechazo"]
 ```
 
-## Comprobar las decisiones
+## Efecto del instante de muestreo
 
-Ejecuta `python3 verificar.py` desde esta carpeta. El [verificador independiente](verificar.py) lee [18 registros resumidos](escenas.csv) de la simulación original con una y dos vías. Comprueba los límites de fase, el ángulo y las razones de rechazo. La salida es `PASS 10 estimaciones y 8 rechazos`.
+En la simulación se utilizó una señal de 1 kHz, una separación de 8 cm y una velocidad de propagación de 343 m/s. El periodo de la señal es de 1 ms, de manera que una separación de 62,5 µs entre las muestras equivale a 1/16 del periodo, es decir, a 22,5° de fase. Si se atribuyera la totalidad de este desfase a la propagación de la onda, se obtendría un ángulo diferente de cero para una fuente ubicada al frente.
+
+Para observar este efecto se pueden consultar las filas `broadside` del [registro de simulaciones](escenas.csv). La columna `uncompensated_phase_deg` contiene la diferencia de fase antes de tener en cuenta el instante de adquisición. La columna `phase_deg` corresponde al valor compensado y `angle_deg` a la dirección calculada. En ambas configuraciones se obtiene una dirección de 0°.
+
+## Comprobación de los resultados
+
+Para una distancia d entre micrófonos, una frecuencia f y una velocidad de propagación c, la diferencia de fase en grados se calcula como `360 · f · d · sen(θ) / c`. El ángulo θ se mide con respecto a la dirección frontal. El [programa de verificación](verificar.py) utiliza esta relación para contrastar el ángulo conocido de cada escena con los resultados almacenados.
 
 | Escena | Resultado en ambas configuraciones |
 |---|---|
@@ -23,8 +31,8 @@ Ejecuta `python3 verificar.py` desde esta carpeta. El [verificador independiente
 | Silencio o canal inactivo | Código 3 |
 | Frecuencia fuera de banda | Código 4 |
 
-Para una onda plana, la fase en grados equivale a `360 · frecuencia · distancia · sen(ángulo) / velocidad`. Aquí la separación es de 8 cm y la velocidad de referencia es 343 m/s. El valor 999 indica una estimación descartada. El experimento tiene ambigüedad entre frente y espalda.
+Desde la raíz del repositorio se ejecuta `python3 verificar.py`. Al finalizar se debe obtener `PASS 10 estimaciones y 8 rechazos`. Cuando la medición se descarta, el valor 999 identifica la ausencia de una estimación válida. El código de rechazo permite determinar por qué se descartó la ventana.
 
-Esta edición verifica resultados guardados de simulación. La calibración física y la ejecución del sistema integrado quedan fuera de este ejemplo.
+Los 18 registros corresponden a nueve condiciones simuladas con una y dos vías de ejecución. La verificación utiliza estos registros y conserva la ambigüedad entre frente y espalda propia de esta disposición de dos micrófonos. Para establecer la precisión de un montaje físico se requiere caracterizar los sensores y su ubicación.
 
-Rosnnel Moncada · [Licencia de estudio individual](LICENSE). Docencia institucional y uso comercial por acuerdo separado cuando se requiera autorización.
+Diseño y desarrollo de Rosnnel Moncada. La [licencia de estudio individual](LICENSE) permite estudiar y modificar el material en privado. La docencia institucional que requiera autorización se ofrece mediante licencia de pago. El uso comercial se acuerda por separado.
