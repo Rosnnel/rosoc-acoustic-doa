@@ -1,8 +1,14 @@
 # Estimación de la dirección de llegada de una señal acústica con RoSoC
 
-Cuando una onda acústica incide sobre dos micrófonos separados una distancia conocida, la diferencia entre los recorridos de la onda da lugar a un retardo entre las señales adquiridas. Para una señal sinusoidal de frecuencia conocida, este retardo se puede relacionar con la diferencia de fase y, a partir de ella, estimar el ángulo de incidencia.
+Al ubicar dos micrófonos a la misma distancia de una fuente de sonido, la onda que se propaga directamente desde la fuente llega a ambos en el mismo instante. Si se desplaza la fuente hacia uno de los micrófonos, la onda recorre una distancia menor para llegar a este y se registra primero en su salida. A partir de la diferencia entre los tiempos de llegada se puede estimar la dirección de la cual proviene el sonido.
 
-Si se utiliza un conversor analógico digital multiplexado, la adquisición de los dos canales se realiza en instantes diferentes. Por lo tanto, aun cuando la fuente se encuentre frente a los micrófonos y la onda llegue a ambos simultáneamente, se presentará una diferencia de fase asociada al proceso de adquisición.
+Para una señal sinusoidal se puede determinar este retardo comparando la posición que ocupa cada señal dentro de su periodo. Si una de ellas se encuentra adelantada un cuarto de periodo con respecto a la otra, por ejemplo, la diferencia de fase es de 90°. Para relacionar este desfase con la ubicación de la fuente se requiere conocer también la frecuencia de la señal y la separación entre los micrófonos.
+
+## Adquisición de las dos señales
+
+Para procesar las señales en un sistema digital es necesario tomar muestras de la tensión entregada por cada micrófono y representar sus valores mediante números. Cuando se utiliza un mismo conversor analógico a digital para los dos canales, se selecciona primero uno de ellos y posteriormente el otro. En consecuencia, aun si la onda llega a los dos micrófonos en el mismo instante, las muestras corresponden a instantes diferentes.
+
+En [RoSoC](https://github.com/Rosnnel/RoSoC) se integran el procesador que realiza los cálculos, las memorias y los periféricos que permiten adquirir los datos. Para estudiar el efecto del muestreo sucesivo se utilizaron dos señales simuladas. En el procedimiento de la figura se tiene en cuenta el instante de adquisición de cada muestra al calcular las componentes en fase y en cuadratura (I/Q). Estas componentes se obtienen al comparar la señal con dos referencias de la misma frecuencia separadas un cuarto de periodo y permiten determinar la fase de cada canal.
 
 ```mermaid
 flowchart LR
@@ -20,7 +26,9 @@ Para observar este efecto se pueden consultar las filas `broadside` del [registr
 
 ## Comprobación de los resultados
 
-Para una distancia d entre micrófonos, una frecuencia f y una velocidad de propagación c, la diferencia de fase en grados se calcula como `360 · f · d · sen(θ) / c`. El ángulo θ se mide con respecto a la dirección frontal. El [programa de verificación](verificar.py) utiliza esta relación para contrastar el ángulo conocido de cada escena con los resultados almacenados.
+En el modelo de onda plana utilizado en la simulación, la dirección frontal se toma perpendicular a la recta que une los micrófonos. Si el ángulo de llegada con respecto a esta dirección es θ y la distancia entre los micrófonos es d, la diferencia entre los recorridos es `d · sen(θ)`. Al dividir esta distancia por la velocidad de propagación c se obtiene el retardo. Para una frecuencia f, la diferencia de fase correspondiente, expresada en grados, es `360 · f · d · sen(θ) / c`.
+
+El [programa de verificación](verificar.py) utiliza esta relación para contrastar el ángulo conocido de cada escena con los resultados almacenados.
 
 | Escena | Resultado en ambas configuraciones |
 |---|---|
@@ -33,6 +41,6 @@ Para una distancia d entre micrófonos, una frecuencia f y una velocidad de prop
 
 Desde la raíz del repositorio se ejecuta `python3 verificar.py`. Al finalizar se debe obtener `PASS 10 estimaciones y 8 rechazos`. Cuando la medición se descarta, el valor 999 identifica la ausencia de una estimación válida. El código de rechazo permite determinar por qué se descartó la ventana.
 
-Los 18 registros corresponden a nueve condiciones simuladas con una y dos vías de ejecución. La verificación utiliza estos registros y conserva la ambigüedad entre frente y espalda propia de esta disposición de dos micrófonos. Para establecer la precisión de un montaje físico se requiere caracterizar los sensores y su ubicación.
+Cada una de las nueve condiciones se simuló con el procesador configurado para ejecutar instrucciones por una o por dos vías. Los 18 registros permiten comprobar los resultados de estas simulaciones. Una fuente ubicada al frente y otra ubicada detrás del arreglo pueden producir la misma diferencia de recorridos, por lo que estas dos señales por sí solas no permiten distinguir ambas posiciones. Para establecer la precisión de un montaje físico se requiere caracterizar los sensores y su ubicación.
 
 Diseño y desarrollo de Rosnnel Moncada. La [licencia de estudio individual](LICENSE) permite estudiar y modificar el material en privado. La docencia institucional que requiera autorización se ofrece mediante licencia de pago. El uso comercial se acuerda por separado.
