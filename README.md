@@ -1,14 +1,16 @@
-# Estimación de la dirección de llegada de una señal acústica con RoSoC
+# RoSoC · Estimación de la dirección de llegada de una señal acústica
 
-Al ubicar dos micrófonos a la misma distancia de una fuente de sonido, la onda que se propaga directamente desde la fuente llega a ambos en el mismo instante. Si se desplaza la fuente hacia uno de los micrófonos, la onda recorre una distancia menor para llegar a este y se registra primero en su salida. A partir de la diferencia entre los tiempos de llegada se puede estimar la dirección de la cual proviene el sonido.
+RoSoC Acoustic DoA es una aplicación de procesamiento digital de señales que permite estimar la dirección de llegada de una onda acústica mediante dos micrófonos. En este repositorio se presentan los resultados de simulación obtenidos con [RoSoC](https://github.com/Rosnnel/RoSoC) y el programa que permite comprobar las estimaciones para las configuraciones de una y dos vías de ejecución.
 
-Para una señal sinusoidal se puede determinar este retardo comparando la posición que ocupa cada señal dentro de su periodo. Si una de ellas se encuentra adelantada un cuarto de periodo con respecto a la otra, por ejemplo, la diferencia de fase es de 90°. Para relacionar este desfase con la ubicación de la fuente se requiere conocer también la frecuencia de la señal y la separación entre los micrófonos.
+El ángulo de llegada se determina a partir de la diferencia de fase entre las señales adquiridas. Para ello se tienen en cuenta dos intervalos de tiempo. El primero corresponde a la diferencia entre los tiempos que tarda la onda en llegar a cada micrófono. El segundo se debe a que, al utilizar un mismo conversor analógico a digital para los dos canales, las muestras se adquieren en instantes diferentes.
 
-## Adquisición de las dos señales
+## Adquisición y estimación de la fase
 
-Para procesar las señales en un sistema digital es necesario tomar muestras de la tensión entregada por cada micrófono y representar sus valores mediante números. Cuando se utiliza un mismo conversor analógico a digital para los dos canales, se selecciona primero uno de ellos y posteriormente el otro. En consecuencia, aun si la onda llega a los dos micrófonos en el mismo instante, las muestras corresponden a instantes diferentes.
+En la simulación los micrófonos están separados 8 cm y la señal tiene una frecuencia de 1 kHz. Al ubicar la fuente frente al punto medio entre los dos micrófonos, la onda recorre la misma distancia para llegar a ambos. En estas condiciones, la diferencia de fase debida a la propagación es cero.
 
-En [RoSoC](https://github.com/Rosnnel/RoSoC) se integran el procesador que realiza los cálculos, las memorias y los periféricos que permiten adquirir los datos. Para estudiar el efecto del muestreo sucesivo se utilizaron dos señales simuladas. En el procedimiento de la figura se tiene en cuenta el instante de adquisición de cada muestra al calcular las componentes en fase y en cuadratura (I/Q). Estas componentes se obtienen al comparar la señal con dos referencias de la misma frecuencia separadas un cuarto de periodo y permiten determinar la fase de cada canal.
+El periodo de la señal es de 1 ms. Como la muestra del segundo canal se toma 62,5 µs después de la primera, durante este intervalo la señal ha completado 1/16 de un periodo. Por esta razón, aun con la fuente al frente, se obtienen 22,5° de diferencia de fase entre las muestras.
+
+En la figura se muestra cómo se utilizan los instantes de adquisición al calcular las componentes en fase y en cuadratura (I/Q) de cada canal. Estas componentes permiten determinar la fase de las dos señales y posteriormente la diferencia que se utiliza para estimar la dirección de llegada.
 
 ```mermaid
 flowchart LR
@@ -18,17 +20,13 @@ flowchart LR
     D --> E["Ángulo o rechazo"]
 ```
 
-## Efecto del instante de muestreo
+En el [registro de simulaciones](escenas.csv) las dos filas identificadas como `broadside` corresponden al caso anterior. La columna `uncompensated_phase_deg` contiene el desfase inicial y `phase_deg` el valor obtenido al tener en cuenta los instantes de adquisición. Para las dos configuraciones del procesador se obtiene un ángulo de 0° en `angle_deg`.
 
-En la simulación se utilizó una señal de 1 kHz, una separación de 8 cm y una velocidad de propagación de 343 m/s. El periodo de la señal es de 1 ms, de manera que una separación de 62,5 µs entre las muestras equivale a 1/16 del periodo, es decir, a 22,5° de fase. Si se atribuyera la totalidad de este desfase a la propagación de la onda, se obtendría un ángulo diferente de cero para una fuente ubicada al frente.
+## Cálculo del ángulo de llegada
 
-Para observar este efecto se pueden consultar las filas `broadside` del [registro de simulaciones](escenas.csv). La columna `uncompensated_phase_deg` contiene la diferencia de fase antes de tener en cuenta el instante de adquisición. La columna `phase_deg` corresponde al valor compensado y `angle_deg` a la dirección calculada. En ambas configuraciones se obtiene una dirección de 0°.
+En el modelo de onda plana se mide el ángulo θ con respecto a la perpendicular a la recta que une los micrófonos. Para una separación d, la diferencia entre los recorridos de la onda es `d · sen(θ)`. Al dividirla por la velocidad de propagación c se obtiene el retardo. Para una señal de frecuencia f, la diferencia de fase en grados está dada por `360 · f · d · sen(θ) / c`.
 
-## Comprobación de los resultados
-
-En el modelo de onda plana utilizado en la simulación, la dirección frontal se toma perpendicular a la recta que une los micrófonos. Si el ángulo de llegada con respecto a esta dirección es θ y la distancia entre los micrófonos es d, la diferencia entre los recorridos es `d · sen(θ)`. Al dividir esta distancia por la velocidad de propagación c se obtiene el retardo. Para una frecuencia f, la diferencia de fase correspondiente, expresada en grados, es `360 · f · d · sen(θ) / c`.
-
-El [programa de verificación](verificar.py) utiliza esta relación para contrastar el ángulo conocido de cada escena con los resultados almacenados.
+El [programa de verificación](verificar.py) utiliza una velocidad de propagación de 343 m/s y el ángulo conocido de cada escena para comprobar la fase y la dirección almacenadas. Cuando la señal adquirida no reúne las condiciones necesarias para realizar la estimación se verifica la causa del rechazo.
 
 | Escena | Resultado en ambas configuraciones |
 |---|---|
@@ -39,8 +37,8 @@ El [programa de verificación](verificar.py) utiliza esta relación para contras
 | Silencio o canal inactivo | Código 3 |
 | Frecuencia fuera de banda | Código 4 |
 
-Desde la raíz del repositorio se ejecuta `python3 verificar.py`. Al finalizar se debe obtener `PASS 10 estimaciones y 8 rechazos`. Cuando la medición se descarta, el valor 999 identifica la ausencia de una estimación válida. El código de rechazo permite determinar por qué se descartó la ventana.
+Al ejecutar `python3 verificar.py` se comprueban los 18 registros, correspondientes a nueve condiciones simuladas con cada configuración. El resultado esperado es `PASS 10 estimaciones y 8 rechazos`. En los registros descartados se utiliza el valor 999 para indicar la ausencia de una estimación válida.
 
-Cada una de las nueve condiciones se simuló con el procesador configurado para ejecutar instrucciones por una o por dos vías. Los 18 registros permiten comprobar los resultados de estas simulaciones. Una fuente ubicada al frente y otra ubicada detrás del arreglo pueden producir la misma diferencia de recorridos, por lo que estas dos señales por sí solas no permiten distinguir ambas posiciones. Para establecer la precisión de un montaje físico se requiere caracterizar los sensores y su ubicación.
+Dos fuentes situadas a lados opuestos de la recta que une los micrófonos pueden producir la misma diferencia de recorridos. Esta disposición conserva, por lo tanto, la ambigüedad entre el frente y la parte posterior del arreglo. La precisión de un montaje físico dependerá además de las características y la ubicación de los micrófonos.
 
 Diseño y desarrollo de Rosnnel Moncada. La [licencia de estudio individual](LICENSE) permite estudiar y modificar el material en privado. La docencia institucional que requiera autorización se ofrece mediante licencia de pago. El uso comercial se acuerda por separado.
